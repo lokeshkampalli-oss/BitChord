@@ -2,6 +2,7 @@ package com.music.bitchord.playback.audio
 
 import android.util.Log
 import com.music.bitchord.BuildConfig
+import com.music.bitchord.playback.AppVolumeGain
 import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.KaraokeProcessor
 import com.music.bitchord.playback.LoudnessProcessor
@@ -12,15 +13,17 @@ import com.music.bitchord.playback.TransitionFilterProcessor
  * Composite DSP chain executing BitChord's custom audio processors in their canonical sequence:
  *
  * AudioBlock(Float32) -> KaraokeProcessor -> SpatialAudioProcessor -> EqualizerProcessor
- *   -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
+ *   -> TransitionFilterProcessor -> LoudnessProcessor -> AppVolumeGain -> AudioBlock(Float32)
  *
  * Operates purely on in-place Float32 audio blocks without intermediate fixed-point quantization,
  * preserving full dynamic range and headroom.
  *
- * Loudness normalization is the last stage, and per sink on purpose: each
+ * Loudness normalization is the last shaping stage, and per sink on purpose: each
  * player levels the track *it* is playing, so the two sides of a crossfade are
- * each levelled for their own song — see [LoudnessProcessor]. Last because its
- * limiter has to see the signal every other stage has finished shaping.
+ * each levelled for their own song — see [LoudnessProcessor]. After that the
+ * limiter has already seen the signal every other stage has finished shaping.
+ * [AppVolumeGain] is last of all: it is the listener's own in-app volume, and
+ * it must scale the finished mix rather than fight the faders.
  * That limiter is also the equaliser's: [EqualizerProcessor] only takes back
  * half of a boost, and while it is shaping the signal the limiter stays on.
  *
@@ -98,6 +101,7 @@ class DspChain(
         )
 
         loudness.process(block)
+        AppVolumeGain.apply(block.samples, block.sampleCount)
     }
 
     @Suppress("DEPRECATION")

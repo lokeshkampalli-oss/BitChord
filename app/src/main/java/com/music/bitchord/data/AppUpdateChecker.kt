@@ -32,9 +32,9 @@ import java.security.MessageDigest
 /**
  * BitChord ships as a sideloaded APK off GitHub Releases rather than through
  * a store, so there's nothing to push an update notice on its own — this
- * polls the releases once per launch and compares them against the running
- * build. It asks every repo in [RELEASE_REPOS] and takes the newest version
- * any of them has, so a move of the repo doesn't strand installed apps. The phone app goes by the latest release's tag; the TV app,
+ * polls the fork's releases on launch and on resume, and compares them against
+ * the running build. It asks every repo in [RELEASE_REPOS] and takes the newest
+ * version any of them has. The phone app goes by the latest release's tag; the TV app,
  * which not every release ships, goes by the newest TV APK (see [findTvUpdate]).
  *
  * The update itself is also handled here: the release's `.apk` asset is
@@ -85,7 +85,7 @@ object AppUpdateChecker {
      * transferred repo's old address on to its new one, so after the move both
      * may answer with the same releases. Either way the newest version wins.
      */
-    private val RELEASE_REPOS = listOf("TeamBitChord/BitChord", "kushagrasinghx/BitChord")
+    private val RELEASE_REPOS = listOf("lokeshkampalli-oss/BitChord")
 
     private fun releasesUrl(repo: String) = "https://api.github.com/repos/$repo/releases"
     private fun latestReleaseUrl(repo: String) = "${releasesUrl(repo)}/latest"

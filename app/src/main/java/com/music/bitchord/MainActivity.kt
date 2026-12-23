@@ -130,6 +130,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.auth.DiscordLoginScreen
 import com.music.bitchord.auth.SpotifyLoginScreen
@@ -532,6 +534,11 @@ class MainActivity : AppCompatActivity() {
      * remote-volume panel; in the background the session takes them. A sheet
      * in a window of its own asks the same through [DacVolumeKeys].
      */
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch { AppUpdateChecker.check() }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
 

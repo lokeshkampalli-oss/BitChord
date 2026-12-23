@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.playback.AppVolumeGain
 import com.music.bitchord.playback.AudioCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +69,7 @@ class YearClipPlayer(private val context: Context, private val scope: CoroutineS
         set(value) {
             field = value
             val deck = decks[live]
-            if (deck.key != null) fade(deck, if (value) 0f else 1f, MUTE_FADE_MS)
+            if (deck.key != null) fade(deck, if (value) 0f else AppVolumeGain.gain, MUTE_FADE_MS)
         }
 
     private fun newPlayer(): ExoPlayer = ExoPlayer.Builder(context).build().apply {
@@ -134,7 +135,7 @@ class YearClipPlayer(private val context: Context, private val scope: CoroutineS
         live = 1 - live
         next.player.volume = 0f
         if (!held) next.player.play()
-        fade(next, if (muted) 0f else 1f, FADE_IN_MS)
+        fade(next, if (muted) 0f else AppVolumeGain.gain, FADE_IN_MS)
     }
 
     /** A finger is on the card, or the share sheet is up: everything holds. */

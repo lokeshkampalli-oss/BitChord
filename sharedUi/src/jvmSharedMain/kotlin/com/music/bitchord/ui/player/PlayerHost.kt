@@ -104,8 +104,21 @@ interface PlayerHost {
     @Composable
     fun rememberRemoteArtworkUrl(song: Song?): String?
 
-    /** The system output level the player's volume bar drives, if it drives one. */
+    /** The system output level the output sheet's volume bar drives, if it drives one. */
     val volume: SystemVolume
+
+    /**
+     * In-app playback volume, independent of the device stream. Defaults to
+     * [volume] on platforms that have no separate app gain.
+     */
+    val appVolume: SystemVolume get() = volume
+
+    /**
+     * What the now-playing volume bar drives. Local playback uses [appVolume];
+     * Cast, watch, PC and USB DAC keep [volume] so the bar still moves the
+     * speaker that is actually playing.
+     */
+    val playerBarVolume: SystemVolume get() = volume
 
     /** The outputs the output drawer lists, the active one marked. */
     @Composable

@@ -5,6 +5,8 @@
     <string name="analysis_refining">analysed, refining…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
+    <string name="app_volume">App volume</string>
+    <string name="system_volume">System volume</string>
     <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · this song: %1$s · next: %2$s</string>
     <string name="automix_not_supported_video">Automix not supported on video songs</string>

@@ -351,18 +351,18 @@ internal class PlayerVolume(
 
 @Composable
 internal fun rememberPlayerVolume(): PlayerVolume {
-    val system = PlayerPlatform.host.volume
+    val bar = PlayerPlatform.host.playerBarVolume
     val scope = rememberCoroutineScope()
-    val volume = remember(system) { PlayerVolume(system, scope) }
-    // Hardware volume keys and the system panel change the level behind our
-    // back; the host follows them, and so does the bar.
-    val systemVolume by system.level.collectAsStateWithLifecycle()
+    val volume = remember(bar) { PlayerVolume(bar, scope) }
+    // Hardware volume keys, remote routes and the app-volume slider all change
+    // the level behind this bar; follow whichever source is currently in force.
+    val barVolume by bar.level.collectAsStateWithLifecycle()
 
-    // Glide to the level the system reports, but never fight the finger — a
+    // Glide to the level the host reports, but never fight the finger — a
     // drag writes the level, which calls straight back through here.
-    LaunchedEffect(systemVolume) {
+    LaunchedEffect(barVolume) {
         if (!volume.dragging) {
-            volume.level.animateTo(systemVolume, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+            volume.level.animateTo(barVolume, tween(durationMillis = 220, easing = FastOutSlowInEasing))
         }
     }
 

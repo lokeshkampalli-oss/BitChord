@@ -1,0 +1,129 @@
+name: Sync upstream and publish
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  sync-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge upstream BitChord
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/kushagrasinghx/BitChord.git || true
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Upstream is already merged."
+            exit 0
+          fi
+          if ! git merge --no-edit upstream/main; then
+            echo "Upstream merge conflicted. Resolve it on main, then re-run this workflow."
+            exit 1
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Read versions
+        id: version
+        run: |
+          UPSTREAM_CODE=$(sed -n 's/.*bitchordVersionCode"] = \([0-9]*\).*/\1/p' build.gradle.kts | head -n1)
+          UPSTREAM_NAME=$(sed -n 's/.*bitchordVersionName"] = "\([^"]*\)".*/\1/p' build.gradle.kts | head -n1)
+          FORK_BUILD=$(sed -n 's/.*bitchordForkBuild"] = \([0-9]*\).*/\1/p' build.gradle.kts | head -n1)
+          LATEST_TAG=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -n "$LATEST_TAG" ]; then
+            LATEST_NAME=${LATEST_TAG#v}
+            LATEST_BASE=${LATEST_NAME%.*}
+            LATEST_FORK=${LATEST_NAME##*.}
+            if [ "$LATEST_BASE" = "$UPSTREAM_NAME" ]; then
+              FORK_BUILD=$((LATEST_FORK + 1))
+            else
+              FORK_BUILD=1
+            fi
+          fi
+          echo "upstream_code=$UPSTREAM_CODE" >> "$GITHUB_OUTPUT"
+          echo "upstream_name=$UPSTREAM_NAME" >> "$GITHUB_OUTPUT"
+          echo "fork_build=$FORK_BUILD" >> "$GITHUB_OUTPUT"
+          echo "version_name=${UPSTREAM_NAME}.${FORK_BUILD}" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Decide whether to publish
+        id: publish
+        run: |
+          VERSION="${{ steps.version.outputs.version_name }}"
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Release v${VERSION} already exists."
+          elif [ "${{ steps.merge.outputs.changed }}" = "true" ] || [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Stamp fork build number
+        if: steps.publish.outputs.needed == 'true'
+        run: |
+          sed -i 's/extra\["bitchordForkBuild"\] = [0-9]*/extra["bitchordForkBuild"] = ${{ steps.version.outputs.fork_build }}/' build.gradle.kts
+          git add build.gradle.kts
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync upstream BitChord ${{ steps.version.outputs.upstream_name }} as fork build ${{ steps.version.outputs.fork_build }}"
+          fi
+          if [ "${{ steps.merge.outputs.changed }}" = "true" ]; then
+            git push origin HEAD:main
+          elif ! git diff --quiet origin/main; then
+            git push origin HEAD:main
+          fi
+
+      - name: Set up JDK 17
+        if: steps.publish.outputs.needed == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: temurin
+          cache: gradle
+
+      - name: Setup signing
+        if: steps.publish.outputs.needed == 'true'
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > bitchord-release.jks
+          {
+            echo "storeFile=bitchord-release.jks"
+            echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
+            echo "keyAlias=${{ secrets.KEY_ALIAS }}"
+            echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
+          } > keystore.properties
+
+      - name: Build signed Dev Release APK
+        if: steps.publish.outputs.needed == 'true'
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDevRelease
+
+      - name: Publish GitHub release
+        if: steps.publish.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.version.outputs.version_name }}"
+          APK=$(ls app/build/outputs/apk/dev/release/*universal*.apk app/build/outputs/apk/dev/release/*.apk 2>/dev/null | head -n1)
+          cp "$APK" "BitChord-${VERSION}.apk"
+          gh release create "v${VERSION}" "BitChord-${VERSION}.apk" \
+            --title "BitChord ${VERSION}" \
+            --notes "Upstream BitChord ${{ steps.version.outputs.upstream_name }} with independent app volume. Fork build ${{ steps.version.outputs.fork_build }}."
