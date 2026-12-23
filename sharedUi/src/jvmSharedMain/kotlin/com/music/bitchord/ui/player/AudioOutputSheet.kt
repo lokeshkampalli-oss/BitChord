@@ -135,6 +135,9 @@ internal fun AudioOutputSheet(
         }
 
         Spacer(Modifier.height(10.dp))
+        AppVolumeRow()
+
+        Spacer(Modifier.height(6.dp))
         VolumeRow(routeKey = outputs)
 
         Spacer(Modifier.height(6.dp))
@@ -470,6 +473,54 @@ private fun OutputRow(
  * the device list changes rather than in the same breath.
  */
 @Composable
+private fun AppVolumeRow() {
+    val app = PlayerPlatform.host.appVolume
+    val appLevel by app.level.collectAsStateWithLifecycle()
+    var level by remember(app) { mutableFloatStateOf(appLevel) }
+    var dragging by remember { mutableStateOf(false) }
+
+    LaunchedEffect(appLevel) {
+        if (!dragging) level = appLevel
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ROW_SHAPE)
+            .background(Color.White.copy(alpha = 0.05f))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.app_volume),
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.55f),
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = if (level > 0f) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            ThinSlider(
+                value = level,
+                onValueChange = {
+                    dragging = true
+                    level = it
+                    app.set(it)
+                },
+                onValueChangeFinished = { dragging = false },
+                idleHeight = 6.dp,
+                activeHeight = 10.dp,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
 private fun VolumeRow(routeKey: Any) {
     val system = PlayerPlatform.host.volume
     val systemLevel by system.level.collectAsStateWithLifecycle()
@@ -495,28 +546,35 @@ private fun VolumeRow(routeKey: Any) {
             .fillMaxWidth()
             .clip(ROW_SHAPE)
             .background(Color.White.copy(alpha = 0.05f))
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Icon(
-            imageVector = if (level > 0f) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.6f),
-            modifier = Modifier.size(20.dp),
+        Text(
+            text = stringResource(Res.string.system_volume),
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.55f),
         )
-        Spacer(Modifier.width(12.dp))
-        ThinSlider(
-            value = level,
-            onValueChange = {
-                dragging = true
-                level = it
-                system.set(it)
-            },
-            onValueChangeFinished = { dragging = false },
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
-            modifier = Modifier.weight(1f),
-        )
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = if (level > 0f) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            ThinSlider(
+                value = level,
+                onValueChange = {
+                    dragging = true
+                    level = it
+                    system.set(it)
+                },
+                onValueChangeFinished = { dragging = false },
+                idleHeight = 6.dp,
+                activeHeight = 10.dp,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

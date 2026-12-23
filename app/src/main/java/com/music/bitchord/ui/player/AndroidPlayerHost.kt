@@ -176,6 +176,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     // none of these objects should be woken for a launch that never opens it.
     override val volume: SystemVolume by lazy { CastAwareVolume(MusicStreamVolume(app), scope) }
 
+    override val appVolume: SystemVolume by lazy { AppPlaybackVolume() }
+
+    override val playerBarVolume: SystemVolume by lazy {
+        PlayerBarVolume(remote = volume, app = appVolume, scope = scope)
+    }
+
     @Composable
     override fun rememberAudioOutputs(): List<AudioOutputDevice> {
         val outputs = rememberAndroidAudioOutputs()
@@ -343,6 +349,61 @@ private fun ListenTogether.State.toPartyUi() = PartyUi(
     you = you,
     code = code,
 )
+
+/**
+ * In-app playback volume. Independent of [AudioManager.STREAM_MUSIC], so the
+ * phone can stay at 100% while BitChord itself plays quieter.
+ */
+private class AppPlaybackVolume : SystemVolume {
+    override val level: StateFlow<Float> = AppSettings.appVolume
+
+    override fun set(level: Float) = AppSettings.setAppVolume(level)
+
+    override fun refresh() = Unit
+}
+
+/**
+ * The now-playing bar: app volume on this phone, and the existing remote /
+ * DAC / stream level whenever the music is not coming out of the ordinary
+ * local path.
+ */
+private class PlayerBarVolume(
+    private val remote: SystemVolume,
+    private val app: SystemVolume,
+    scope: CoroutineScope,
+) : SystemVolume {
+    override val level: StateFlow<Float> = combine(
+        remote.level,
+        app.level,
+        CastController.state.map { it.casting },
+        WearBridge.watchOutput,
+        DacVolume.level,
+        LanConnect.speakerVolume,
+    ) { values ->
+        val remoteLevel = values[0] as Float
+        val appLevel = values[1] as Float
+        val casting = values[2] as Boolean
+        val watch = values[3] as com.music.bitchord.wear.WatchOutputState
+        val dac = values[4] as Float?
+        val pc = values[5] as Float?
+        when {
+            casting || pc != null || watch.active || dac != null -> remoteLevel
+            else -> appLevel
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, app.level.value)
+
+    override fun set(level: Float) {
+        when {
+            CastController.state.value.casting -> remote.set(level)
+            LanConnect.speakerPeer.value != null -> remote.set(level)
+            WearBridge.watchOutput.value.active -> remote.set(level)
+            DacVolume.level.value != null -> remote.set(level)
+            else -> app.set(level)
+        }
+    }
+
+    override fun refresh() = remote.refresh()
+}
 
 /**
  * The volume bar's level: the receiver's while the music is on one, the DAC's

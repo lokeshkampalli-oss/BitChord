@@ -498,6 +498,32 @@ class FloatDspChainTest {
     }
 
     @Test
+    fun `app volume halves the finished mix without touching a full-scale setting`() {
+        val chain = DspChain()
+        chain.configure(sampleRate, 2)
+        com.music.bitchord.playback.AppVolumeGain.set(1f)
+
+        val frames = 8
+        val unity = AudioBlock(channelCount = 2, capacityFrames = frames)
+        for (i in 0 until frames * 2) unity.samples[i] = 0.5f
+        unity.reset(frames)
+        chain.process(unity)
+        for (i in 0 until frames * 2) {
+            assertEquals(0.5f, unity.samples[i], 1e-6f)
+        }
+
+        com.music.bitchord.playback.AppVolumeGain.set(0.5f)
+        val halved = AudioBlock(channelCount = 2, capacityFrames = frames)
+        for (i in 0 until frames * 2) halved.samples[i] = 0.5f
+        halved.reset(frames)
+        chain.process(halved)
+        for (i in 0 until frames * 2) {
+            assertEquals(0.25f, halved.samples[i], 1e-6f)
+        }
+        com.music.bitchord.playback.AppVolumeGain.set(1f)
+    }
+
+    @Test
     fun `zero length input is handled safely across entire chain`() {
         val chain = DspChain()
         chain.configure(sampleRate, 2)

@@ -7,6 +7,9 @@ on:
 
 jobs:
   build-prod-release:
+    # Official releases stay on the upstream repo. This fork publishes its own
+    # signed Dev APKs from sync-upstream.yml.
+    if: github.repository == 'kushagrasinghx/BitChord'
     runs-on: ubuntu-latest
 
     steps:

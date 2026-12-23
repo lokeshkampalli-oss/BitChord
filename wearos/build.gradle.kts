@@ -40,8 +40,9 @@ android {
         minSdk = 30
         targetSdk = 36
         // The phone's version — see the root build.gradle.kts.
-        versionCode = rootProject.extra["bitchordVersionCode"] as Int
-        versionName = rootProject.extra["bitchordVersionName"] as String
+        versionCode = (rootProject.extra["bitchordVersionCode"] as Int) * 1000 +
+            (rootProject.extra["bitchordForkBuild"] as Int)
+        versionName = "${rootProject.extra["bitchordVersionName"]}.${rootProject.extra["bitchordForkBuild"]}"
     }
 
     sourceSets {
