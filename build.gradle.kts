@@ -41,11 +41,11 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["bitchordVersionCode"] = 47
-extra["bitchordVersionName"] = "1.11.1"
+extra["bitchordVersionCode"] = 48
+extra["bitchordVersionName"] = "1.12"
 // Fork rebuilds of the same upstream version. The in-app updater compares
 // versionName, so each published fork build appends this as a fourth number:
-// 1.11.1.1, then 1.11.1.2, and so on. Upstream 1.12 still outranks 1.11.1.x.
+// 1.12.1, then 1.12.2, and so on. Upstream 1.13 still outranks 1.12.x.
 extra["bitchordForkBuild"] = 1
 
 /*
