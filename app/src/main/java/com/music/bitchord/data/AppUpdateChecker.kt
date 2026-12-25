@@ -32,8 +32,8 @@ import java.security.MessageDigest
 /**
  * BitChord ships as a sideloaded APK off GitHub Releases rather than through
  * a store, so there's nothing to push an update notice on its own — this
- * polls the fork's releases on launch and on resume, and compares them against
- * the running build. The phone app goes by the latest release's tag; the TV app,
+ * polls the releases of [RELEASE_REPO] once per launch and compares them
+ * against the running build. The phone app goes by the latest release's tag; the TV app,
  * which not every release ships, goes by the newest TV APK (see [findTvUpdate]).
  *
  * The update itself is also handled here: the release's `.apk` asset is
@@ -78,8 +78,10 @@ object AppUpdateChecker {
     private var activeCall: Call? = null
 
     /**
-     * Where this fork publishes its own releases. Installed copies of this
-     * app follow these releases, which include the independent app volume.
+     * Where releases are published, from v1.12 on. Builds before v1.11.1 still
+     * ask the repo's old address, kushagrasinghx/BitChord, and reach these
+     * releases only through GitHub's redirect for a transferred repo, which
+     * lasts as long as no new repo takes that old name.
      */
     private const val RELEASE_REPO = "lokeshkampalli-oss/BitChord"
 

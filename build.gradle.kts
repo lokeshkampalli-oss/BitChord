@@ -44,8 +44,7 @@ buildscript {
 extra["bitchordVersionCode"] = 48
 extra["bitchordVersionName"] = "1.12"
 // Fork rebuilds of the same upstream version. The in-app updater compares
-// versionName, so each published fork build appends this as a fourth number:
-// 1.12.1, then 1.12.2, and so on. Upstream 1.13 still outranks 1.12.x.
+// versionName, so each published fork build appends this as a fourth number.
 extra["bitchordForkBuild"] = 1
 
 /*
