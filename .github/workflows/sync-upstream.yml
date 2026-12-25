@@ -33,9 +33,65 @@ jobs:
             echo "Upstream is already merged."
             exit 0
           fi
-          if ! git merge --no-edit upstream/main; then
-            echo "Upstream merge conflicted. Resolve it on main, then re-run this workflow."
-            exit 1
+          # A squash merge copies the files but drops upstream from history, so
+          # the next sync tries the same merge again. Keep the fork overlay on
+          # the two files this repository always customizes.
+          if ! git merge --no-commit --no-edit upstream/main; then
+            unexpected=0
+            while IFS= read -r file; do
+              [ -z "$file" ] && continue
+              case "$file" in
+                build.gradle.kts|app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt)
+                  git checkout --theirs -- "$file"
+                  git add -- "$file"
+                  ;;
+                *)
+                  echo "Upstream merge conflicted in $file. Resolve it on main, then re-run this workflow."
+                  unexpected=1
+                  ;;
+              esac
+            done < <(git diff --name-only --diff-filter=U)
+            if [ "$unexpected" -ne 0 ]; then
+              exit 1
+            fi
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle = Path("build.gradle.kts")
+          text = gradle.read_text()
+          if 'bitchordForkBuild' not in text:
+              needle = 'extra["bitchordVersionName"]'
+              lines = text.splitlines(keepends=True)
+              out = []
+              inserted = False
+              for line in lines:
+                  out.append(line)
+                  if not inserted and needle in line:
+                      out.append(
+                          "// Fork rebuilds of the same upstream version. The in-app updater compares\n"
+                          "// versionName, so each published fork build appends this as a fourth number.\n"
+                          'extra["bitchordForkBuild"] = 1\n'
+                      )
+                      inserted = True
+              if not inserted:
+                  raise SystemExit("Could not restore bitchordForkBuild in build.gradle.kts")
+              gradle.write_text("".join(out))
+
+          checker = Path("app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt")
+          checker_text = checker.read_text()
+          old = 'private const val RELEASE_REPO = "TeamBitChord/BitChord"'
+          new = 'private const val RELEASE_REPO = "lokeshkampalli-oss/BitChord"'
+          if old in checker_text:
+              checker.write_text(checker_text.replace(old, new, 1))
+          elif new not in checker_text:
+              raise SystemExit("AppUpdateChecker.kt no longer names a release repository this workflow can retarget")
+          PY
+          git add build.gradle.kts app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt
+          if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+            git commit --no-edit
+          elif ! git diff --cached --quiet; then
+            git commit -m "Keep fork release settings after syncing upstream"
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
